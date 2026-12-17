@@ -16,12 +16,28 @@
 - **聊天**：流式对话，带「思考」开关与上下文计数
 - **底栏**：最新日志滚动 ticker
 
-## 快速开始
+## 启动方式
+
+**Windows 一键（推荐）**：双击 `start.bat` → 自动起服务并开浏览器 `http://127.0.0.1:8788/`；停止双击 `stop.bat`。
+
+**命令行**（任意系统，只要 Python ≥ 3.9，**只用标准库**，无需 pip install）：
 
 ```bash
 python server.py            # 默认 8788 端口
+python server.py --port 9000
 # 浏览器打开 http://127.0.0.1:8788/
 ```
+
+启动成功标志（控制台会打印）：
+
+```
+Local LLM Console:  http://127.0.0.1:8788/
+Press Ctrl+C to stop.
+```
+
+> 已实测（2026-12-17）：`server.py` 起在 8788，`GET /` 返回 200，`GET /proxy?url=http://127.0.0.1:8080/status` 能拿到引擎 JSON。
+> 通过 JS 页面的轮询/SSE（`/metrics` `/slots` `/api/logs/stream`）也能实时刷新——需要引擎（Basalt 8080 或 8084）同时在跑。
+> 崩溃排查：若端口被占，`netstat -ano | findstr 8788` 找 PID 杀掉，或换 `--port`。
 
 页面默认连 `http://127.0.0.1:8080`。切换引擎在右上角输入框改地址（回车生效）。
 
@@ -46,6 +62,8 @@ local-llm-console/
 ├── style.css       # 深色主题（配色取自 Basalt: --basalt-950 / --ember 等）
 ├── app.js          # 轮询 / SSE / 图表 / hex map / 各面板 / 聊天
 ├── server.py       # 静态服务 + CORS 代理（仅标准库，SSE 友好，用 read1）
+├── start.bat       # Windows 一键启动（起 server.py 8788）
+├── stop.bat        # Windows 一键停止（按端口 8788 杀进程）
 ├── fonts/          # Geist / Geist Mono（OFL 许可，来自 Basalt）
 ├── web/mark.svg
 └── README.md
