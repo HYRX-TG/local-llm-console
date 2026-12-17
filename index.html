@@ -3,529 +3,117 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local LLM Console · 本地模型控制台</title>
-<style>
-:root{
-  --bg:#0a0a0b; --panel:#121214; --panel2:#16161a; --line:#232328;
-  --fg:#e8e8ea; --dim:#8b8b94; --dim2:#5f5f68;
-  --accent:#f5a623; --accent2:#ff7a3d;
-  --green:#3fb950; --red:#f85149; --blue:#58a6ff; --purple:#a371f7;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
-}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0;background:var(--bg);color:var(--fg);
-  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased;
-}
-a{color:var(--accent);text-decoration:none}
-
-/* top bar */
-.top{
-  display:flex;align-items:center;gap:14px;padding:12px 18px;
-  border-bottom:1px solid var(--line);background:var(--panel);
-  position:sticky;top:0;z-index:20;flex-wrap:wrap;
-}
-.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
-.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--red);transition:.3s}
-.brand .dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
-.endpoint{
-  display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;
-}
-.endpoint input{
-  background:var(--panel2);border:1px solid var(--line);color:var(--fg);
-  padding:6px 10px;border-radius:7px;font:12px var(--mono);width:270px;
-}
-.endpoint select{
-  background:var(--panel2);border:1px solid var(--line);color:var(--fg);
-  padding:6px 8px;border-radius:7px;font-size:12px;
-}
-.btn{
-  background:var(--panel2);border:1px solid var(--line);color:var(--fg);
-  padding:6px 12px;border-radius:7px;cursor:pointer;font-size:12px;transition:.15s;
-}
-.btn:hover{border-color:var(--accent);color:var(--accent)}
-.btn.primary{background:var(--accent);color:#1a1205;border-color:var(--accent);font-weight:600}
-.btn.primary:hover{background:var(--accent2);border-color:var(--accent2);color:#fff}
-
-/* grid */
-.wrap{padding:18px;max-width:1400px;margin:0 auto}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-@media(max-width:980px){.grid{grid-template-columns:1fr}}
-
-.card{
-  background:var(--panel);border:1px solid var(--line);border-radius:12px;
-  padding:18px 20px;
-}
-.card h3{
-  margin:0 0 2px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
-  color:var(--dim);font-weight:600;
-}
-.metric{display:flex;align-items:baseline;gap:7px;margin:6px 0 2px}
-.metric .val{font:600 46px/1 var(--mono);letter-spacing:-.02em}
-.metric .val.small{font-size:32px}
-.metric .unit{font-size:13px;color:var(--dim)}
-.sub{font-size:12px;color:var(--dim2);margin-top:4px}
-
-.spark{height:70px;margin:14px -4px 0;position:relative}
-.spark svg{width:100%;height:100%;display:block;overflow:visible}
-
-/* experts bar */
-.stack{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--panel2);margin:12px 0 8px}
-.stack i{display:block;transition:width .4s}
-.legend{display:flex;gap:14px;font-size:11.5px;color:var(--dim);flex-wrap:wrap}
-.legend span{display:flex;align-items:center;gap:5px}
-.legend b{width:7px;height:7px;border-radius:2px;display:inline-block}
-
-/* hex map */
-.hexmap{margin-top:14px;display:grid;gap:3px;justify-content:start}
-.hex{
-  width:12px;height:11px;background:#1e1e22;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
-  transition:.3s;
-}
-.hex.hit{background:var(--green);opacity:.85}
-.hex.warm{background:var(--accent);opacity:.8}
-.hex.cold{background:#2c2c31}
-
-/* warning */
-.warn{
-  margin-top:14px;padding:10px 12px;border-radius:8px;font-size:12.5px;
-  background:rgba(245,166,35,.09);border:1px solid rgba(245,166,35,.3);color:#f5c46a;
-}
-
-/* table */
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left}
-th{color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
-tbody tr:hover{background:var(--panel2)}
-.mono{font-family:var(--mono)}
-
-/* footer */
-.foot{
-  display:flex;gap:16px;padding:12px 18px;border-top:1px solid var(--line);
-  color:var(--dim);font-size:11.5px;flex-wrap:wrap;align-items:center;
-}
-.foot .sep{color:var(--dim2)}
-.err{color:var(--red)}
-.ok{color:var(--green)}
-.badge{
-  font-size:10.5px;padding:2px 7px;border-radius:20px;
-  background:var(--panel2);border:1px solid var(--line);color:var(--dim);
-}
-</style>
+<title>Local LLM Console</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="top">
-  <div class="brand"><span class="dot" id="dot"></span> Local LLM Console</div>
-  <span class="badge" id="engineBadge">未连接</span>
-  <div class="endpoint">
-    <select id="preset">
-      <option value="">— 预设 —</option>
-      <option value="http://127.0.0.1:8080">Basalt (8080)</option>
-      <option value="http://127.0.0.1:11434">Ollama (11434)</option>
-      <option value="http://127.0.0.1:8000">vLLM (8000)</option>
-      <option value="http://127.0.0.1:1234">LM Studio (1234)</option>
-      <option value="http://127.0.0.1:8096">Ninfer (8096)</option>
-    </select>
-    <input id="base" value="http://127.0.0.1:8080" spellcheck="false">
-    <button class="btn primary" id="connect">连接</button>
-    <button class="btn" id="pause">暂停</button>
+<header class="top">
+  <div class="brand"><img src="web/mark.svg" class="mark" alt=""> Local LLM Console</div>
+  <div class="pill" id="modelPill">未连接</div>
+  <nav class="views" id="views">
+    <button type="button" data-view="console" class="on">控制台</button>
+    <button type="button" data-view="requests">请求</button>
+    <button type="button" data-view="chat">聊天</button>
+  </nav>
+  <div class="grow"></div>
+  <div class="ep">
+    <span class="dot" id="dot"></span>
+    <input id="base" spellcheck="false" placeholder="http://127.0.0.1:8080">
+    <button type="button" class="btn sm" id="connect">连接</button>
   </div>
-</div>
+</header>
 
-<div class="wrap">
-  <div class="grid">
-
-    <div class="card">
-      <h3>解码 · 上次请求</h3>
-      <div class="metric"><span class="val" id="decode">—</span><span class="unit">tok/s</span></div>
-      <div class="sub" id="decodeSub">等待数据</div>
-      <div class="spark"><svg id="sparkDecode" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
+<!-- ===================== 控制台 ===================== -->
+<main id="view-console">
+  <section class="hero">
+    <div class="col dec">
+      <div class="k" id="dec-k">解码</div>
+      <div class="hd"><div class="v big" id="dec-v">-</div><div class="sub" id="dec-sub"></div></div>
+      <div class="ch" id="dec-chart"></div>
     </div>
-
-    <div class="card">
-      <h3>预填充</h3>
-      <div class="metric"><span class="val small" id="prefill">—</span><span class="unit">tok/s</span></div>
-      <div class="sub" id="prefillSub">等待数据</div>
-      <div class="spark"><svg id="sparkPrefill" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
+    <div class="col pc">
+      <div class="k" id="pre-k">预填充</div>
+      <div class="hd"><div class="v mid" id="pre-v">-</div><div class="sub" id="pre-sub"></div></div>
+      <div class="ch" id="pre-chart"></div>
     </div>
+    <div class="col exp">
+      <div class="k" id="exp-k">专家</div>
+      <div class="hd"><div class="v mid" id="exp-v">-</div><div class="sub leg" id="exp-leg"></div></div>
+      <div class="mapw"><div class="map" id="exp-map"></div></div>
+      <div class="warn" id="exp-warn" hidden></div>
+    </div>
+  </section>
 
-    <div class="card">
-      <h3>专家缓存命中</h3>
-      <div class="metric"><span class="val" id="hit">—</span><span class="unit">%</span></div>
-      <div class="stack">
-        <i id="barVram" style="width:0;background:var(--green)"></i>
-        <i id="barPcie" style="width:0;background:var(--purple)"></i>
-        <i id="barCpu"  style="width:0;background:var(--blue)"></i>
-        <i id="barSsd"  style="width:0;background:var(--red)"></i>
+  <section class="panel">
+    <nav class="tabs" role="tablist">
+      <div id="tabs"></div>
+      <span class="grow"></span>
+      <div class="tog" id="lfilter" hidden>
+        <button type="button" data-f="all" class="on">全部</button><span>·</span><button type="button" data-f="warn">警告</button>
       </div>
-      <div class="legend">
-        <span><b style="background:var(--green)"></b>VRAM <em id="pVram">—</em></span>
-        <span><b style="background:var(--purple)"></b>PCIe <em id="pPcie">—</em></span>
-        <span><b style="background:var(--blue)"></b>CPU <em id="pCpu">—</em></span>
-        <span><b style="background:var(--red)"></b>SSD <em id="pSsd">—</em></span>
+      <button type="button" class="jump" id="jump" hidden>跳到最新</button>
+    </nav>
+    <div class="body">
+      <section class="pane" id="p-req" hidden></section>
+      <section class="pane" id="p-stats" hidden></section>
+      <section class="pane" id="p-slots" hidden></section>
+      <section class="pane" id="p-hw" hidden></section>
+      <section class="pane logs" id="p-logs" hidden><div id="log"></div></section>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== 请求 ===================== -->
+<main id="view-requests" hidden>
+  <div class="mon">
+    <section class="mon-idx">
+      <input id="search" type="search" placeholder="按 id、路径或模型过滤" autocomplete="off">
+      <div class="mon-tb">
+        <div class="tog" id="mfilter">
+          <button type="button" data-f="all" class="on">全部 <em id="n-all"></em></button><span>·</span>
+          <button type="button" data-f="active">活动 <em id="n-active"></em></button><span>·</span>
+          <button type="button" data-f="error">错误 <em id="n-error"></em></button>
+        </div>
+        <span class="grow"></span>
+        <button type="button" class="btn sm q" id="clear">清空</button>
       </div>
-      <div class="hexmap" id="hexmap"></div>
-      <div class="warn" id="warn" style="display:none"></div>
-    </div>
-
-    <div class="card">
-      <h3>引擎信息</h3>
-      <table>
-        <tbody id="engineTable">
-          <tr><td>模型</td><td class="mono" id="iModel">—</td></tr>
-          <tr><td>上下文</td><td class="mono" id="iCtx">—</td></tr>
-          <tr><td>量化</td><td class="mono" id="iQuant">—</td></tr>
-          <tr><td>KV</td><td class="mono" id="iKv">—</td></tr>
-          <tr><td>投机窗口</td><td class="mono" id="iSpec">—</td></tr>
-          <tr><td>专家缓存</td><td class="mono" id="iCache">—</td></tr>
-          <tr><td>显存空闲</td><td class="mono" id="iVram">—</td></tr>
-          <tr><td>版本</td><td class="mono" id="iVer">—</td></tr>
-        </tbody>
-      </table>
-    </div>
-
+      <div class="mon-list" id="rows"></div>
+    </section>
+    <article class="mon-read">
+      <div class="mon-none" id="empty">发条消息试试已加载的模型。</div>
+      <div class="mon-page" id="sel" hidden></div>
+      <div class="composer" id="reqComposer">
+        <div class="comp-row">
+          <input id="reqInput" placeholder="给模型发消息" autocomplete="off">
+          <button type="button" class="send" id="reqSend">发送</button>
+        </div>
+        <div class="comp-meta"><span class="think" id="reqThink">思考</span><span class="grow"></span><span id="reqCtx">0 / 262K</span></div>
+      </div>
+    </article>
   </div>
+</main>
 
-  <div class="card" style="margin-top:18px">
-    <h3>最近请求</h3>
-    <table>
-      <thead><tr>
-        <th>时间</th><th>prompt</th><th>生成</th><th>TTFT</th><th>decode</th><th>命中</th><th>草稿</th>
-      </tr></thead>
-      <tbody id="reqTable"><tr><td colspan="7" style="text-align:center;color:var(--dim2)">暂无数据</td></tr></tbody>
-    </table>
+<!-- ===================== 聊天 ===================== -->
+<main id="view-chat" hidden>
+  <div class="chatwrap">
+    <div class="chatlog" id="chatlog"></div>
+    <div class="composer wide">
+      <div class="comp-row">
+        <input id="chatInput" placeholder="给模型发消息" autocomplete="off">
+        <button type="button" class="send" id="chatSend">发送</button>
+      </div>
+      <div class="comp-meta"><span class="think" id="chatThink">思考</span><span class="grow"></span><span id="chatCtx">0 / 262K</span></div>
+    </div>
   </div>
-</div>
+</main>
 
-<div class="foot">
-  <span id="footStatus">未连接</span>
-  <span class="sep">·</span>
-  <span>刷新 <b id="interval">2s</b></span>
-  <span class="sep">·</span>
-  <a href="#" id="apiHint">API: /v1/chat/completions</a>
-  <span style="margin-left:auto" id="lastUpdate"></span>
-</div>
+<footer class="tail">
+  <button type="button" class="ticker" id="ticker"></button>
+  <span class="grow"></span>
+  <span class="tot" id="tot"></span>
+</footer>
 
-<script>
-const $ = id => document.getElementById(id);
-const state = {
-  base: localStorage.getItem('llmc.base') || 'http://127.0.0.1:8080',
-  paused: false,
-  timer: null,
-  hist: { decode: [], prefill: [] },
-  adapter: null,
-};
-
-/* ---------- proxy (same-origin, avoids CORS) ---------- */
-const proxied = u => location.protocol.startsWith('http')
-  ? '/proxy?url=' + encodeURIComponent(u)
-  : u;
-
-async function tryJson(paths, ms = 4000) {
-  for (const p of paths) {
-    try {
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), ms);
-      const r = await fetch(proxied(state.base + p), { signal: ctl.signal, cache: 'no-store' });
-      clearTimeout(t);
-      if (!r.ok) continue;
-      const txt = await r.text();
-      try { return JSON.parse(txt); } catch { return txt; }
-    } catch { /* next */ }
-  }
-  return null;
-}
-
-/* ---------- adapters ---------- */
-const adapters = {
-  /* Basalt: rich /metrics + /slots */
-  async basalt() {
-    const m = await tryJson(['/metrics']);
-    if (!m || typeof m !== 'object' || !m.engine) return null;
-    const e = m.engine, slots = await tryJson(['/slots']);
-    const reqs = Array.isArray(m.requests) ? m.requests : [];
-    const last = reqs.length ? reqs[reqs.length - 1] : null;
-    const s0 = Array.isArray(slots) && slots.length ? slots[0] : null;
-    const hit = s0?.hit || {};
-    return {
-      name: 'Basalt',
-      model: e.model, ctx: e.max_context, quant: e.quant, kv: e.kv,
-      spec: e.spec, mtp: e.mtp_max,
-      cacheMiB: e.expert_cache_mib, cacheSlots: e.expert_slots,
-      totalExperts: e.expert_total,
-      vramFree: e.vram_free_mib, ver: e.version,
-      decode: last?.decode_tok_s ?? s0?.tok_s ?? null,
-      prefill: last?.prompt_tokens && last?.prompt_ms
-        ? (last.prompt_tokens / (last.prompt_ms / 1000)) : null,
-      ttft: last?.ttft_s ?? null,
-      hit: last?.hit_rate ?? hit.vram ?? null,
-      share: {
-        vram: hit.vram ?? last?.hit_rate ?? null,
-        pcie: hit.peer ?? last?.pcie_share ?? 0,
-        cpu: hit.cpu ?? 0,
-        ssd: last?.ssd_share ?? 0,
-      },
-      drafts: last ? [last.drafts_accepted, last.drafts_offered] : null,
-      requests: reqs.slice().reverse().slice(0, 12).map(r => ({
-        t: r.time, prompt: r.prompt_tokens, out: r.output_tokens,
-        ttft: r.ttft_s, dec: r.decode_tok_s, hit: r.hit_rate,
-        d: [r.drafts_accepted, r.drafts_offered],
-      })),
-      warnSsd: (() => {
-        const tot = e.expert_total, slots = e.expert_slots;
-        if (!tot || !slots) return null;
-        const miss = tot - slots;
-        return miss > tot * 0.5
-          ? `${miss} 个专家不在 VRAM（约 ${(miss * (e.expert_cache_mib / Math.max(slots, 1)) / 1024).toFixed(1)} GiB），生成时需从内存/SSD 读取`
-          : null;
-      })(),
-    };
-  },
-
-  /* Strata: /metrics with engine + requests */
-  async strata() {
-    const m = await tryJson(['/metrics']);
-    if (!m || !m.engine) return null;
-    const e = m.engine, reqs = Array.isArray(m.requests) ? m.requests : [];
-    const last = reqs.length ? reqs[0] : null;
-    return {
-      name: 'Strata',
-      model: e.model, ctx: e.max_context, quant: 'Q4S', kv: e.kv,
-      spec: e.spec, mtp: e.mtp_max,
-      cacheMiB: e.expert_cache_mib, vramFree: e.vram_free_mib,
-      decode: last?.decode_tok_s ?? null,
-      prefill: last?.prompt_tokens && last?.prompt_ms
-        ? (last.prompt_tokens / (last.prompt_ms / 1000)) : null,
-      ttft: last?.first_engine_token_s ?? null,
-      hit: last?.hit_rate ?? null,
-      share: { vram: last?.hit_rate ?? null, pcie: 0, cpu: 0, ssd: 0 },
-      drafts: last ? [last.drafts_accepted, last.drafts_offered] : null,
-      requests: reqs.slice(0, 12).map(r => ({
-        t: r.time, prompt: r.prompt_tokens, out: r.output_tokens,
-        ttft: r.first_engine_token_s, dec: r.decode_tok_s, hit: r.hit_rate,
-        d: [r.drafts_accepted, r.drafts_offered],
-      })),
-    };
-  },
-
-  /* Ollama: /api/ps + /api/tags */
-  async ollama() {
-    const ps = await tryJson(['/api/ps']);
-    const tags = await tryJson(['/api/tags']);
-    if (!ps || !ps.models) return null;
-    const m = ps.models[0] || {};
-    return {
-      name: 'Ollama',
-      model: m.name || m.model, ctx: m.context_length || null,
-      quant: m.details?.quantization_level || '—', kv: '—',
-      spec: '—', cacheMiB: null, vramFree: null,
-      decode: null, prefill: null, ttft: null, hit: null,
-      share: {}, drafts: null, requests: [],
-      note: 'Ollama 不提供逐请求计时；解码速度需在客户端统计',
-    };
-  },
-
-  /* OpenAI-compatible only: /v1/models */
-  async openai() {
-    const m = await tryJson(['/v1/models']);
-    if (!m || !m.data) return null;
-    const d = m.data[0] || {};
-    return {
-      name: 'OpenAI-compatible',
-      model: d.id, ctx: d.context_length || d.meta?.n_ctx || null,
-      quant: '—', kv: '—', spec: '—',
-      cacheMiB: null, vramFree: null,
-      decode: null, prefill: null, ttft: null, hit: null,
-      share: {}, drafts: null, requests: [],
-      note: '该服务只暴露 /v1/models，无运行指标',
-    };
-  },
-};
-
-async function detect() {
-  for (const fn of [adapters.basalt, adapters.strata, adapters.ollama, adapters.openai]) {
-    try { const r = await fn.call(adapters); if (r) return r; } catch {}
-  }
-  return null;
-}
-
-/* ---------- rendering ---------- */
-function fmtNum(v, d = 1) {
-  return (v === null || v === undefined || Number.isNaN(v)) ? '—' : Number(v).toFixed(d);
-}
-function fmtCtx(n) {
-  if (!n) return '—';
-  return n >= 1024 ? (n / 1024).toFixed(0) + 'K (' + n.toLocaleString() + ')' : String(n);
-}
-function fmtTime(t) {
-  if (!t) return '—';
-  const d = new Date(t * (t < 1e12 ? 1000 : 1));
-  return d.toLocaleTimeString('zh-CN', { hour12: false });
-}
-
-function drawSpark(svgId, arr, color) {
-  const svg = $(svgId);
-  if (!arr.length) { svg.innerHTML = ''; return; }
-  const w = 100, h = 40;
-  const max = Math.max(...arr, 1) * 1.15;
-  const step = arr.length > 1 ? w / (arr.length - 1) : w;
-  const pts = arr.map((v, i) => [i * step, h - (v / max) * h]);
-  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join(' ');
-  const area = line + ` L${w} ${h} L0 ${h} Z`;
-  svg.innerHTML =
-    `<defs><linearGradient id="g${svgId}" x1="0" y1="0" x2="0" y2="1">
-       <stop offset="0" stop-color="${color}" stop-opacity=".28"/>
-       <stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-     <path d="${area}" fill="url(#g${svgId})"/>
-     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.6"
-           stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-}
-
-function renderHex(total, resident) {
-  const box = $('hexmap');
-  const N = 60;
-  if (box.children.length !== N) {
-    box.innerHTML = '';
-    box.style.gridTemplateColumns = `repeat(20, 12px)`;
-    for (let i = 0; i < N; i++) {
-      const d = document.createElement('div');
-      d.className = 'hex';
-      box.appendChild(d);
-    }
-  }
-  const ratio = (total && resident) ? Math.min(resident / total, 1) : 0;
-  [...box.children].forEach((el, i) => {
-    el.className = 'hex ' + (i / N < ratio ? (i / N < ratio * 0.85 ? 'hit' : 'warm') : 'cold');
-  });
-}
-
-function render(d) {
-  $('dot').classList.add('ok');
-  $('engineBadge').textContent = d.name;
-  $('decode').textContent = fmtNum(d.decode, 1);
-  $('prefill').textContent = fmtNum(d.prefill, 0);
-  $('hit').textContent = d.hit != null ? (d.hit * 100).toFixed(1) : '—';
-
-  $('decodeSub').textContent = d.ttft != null
-    ? `TTFT ${d.ttft.toFixed(2)}s · 上次请求`
-    : (d.note || '等待数据');
-  $('prefillSub').textContent = d.note
-    ? d.note
-    : '上次提示词读取速度';
-
-  if (d.decode != null) {
-    state.hist.decode.push(d.decode);
-    if (state.hist.decode.length > 60) state.hist.decode.shift();
-  }
-  if (d.prefill != null) {
-    state.hist.prefill.push(d.prefill);
-    if (state.hist.prefill.length > 60) state.hist.prefill.shift();
-  }
-  drawSpark('sparkDecode', state.hist.decode, '#f5a623');
-  drawSpark('sparkPrefill', state.hist.prefill, '#58a6ff');
-
-  // shares
-  const s = d.share || {};
-  const parts = [
-    ['Vram', s.vram, 'barVram', 'pVram', 'var(--green)'],
-    ['Pcie', s.pcie, 'barPcie', 'pPcie', 'var(--purple)'],
-    ['Cpu', s.cpu, 'barCpu', 'pCpu', 'var(--blue)'],
-    ['Ssd', s.ssd, 'barSsd', 'pSsd', 'var(--red)'],
-  ];
-  let sum = 0;
-  parts.forEach(([, v]) => { sum += (v || 0); });
-  if (sum <= 0) sum = 1;
-  parts.forEach(([, v, barId, pctId]) => {
-    const pct = ((v || 0) / sum) * 100;
-    $(barId).style.width = pct.toFixed(1) + '%';
-    $(pctId).textContent = v != null ? (v * 100).toFixed(1) + '%' : '—';
-  });
-
-  renderHex(d.totalExperts, d.cacheSlots);
-
-  $('iModel').textContent = d.model || '—';
-  $('iCtx').textContent = fmtCtx(d.ctx);
-  $('iQuant').textContent = d.quant || '—';
-  $('iKv').textContent = d.kv || '—';
-  $('iSpec').textContent = d.spec != null ? `${d.spec} (mtp ${d.mtp ?? '—'})` : '—';
-  $('iCache').textContent = d.cacheMiB != null
-    ? `${(d.cacheMiB / 1024).toFixed(2)} GiB` + (d.cacheSlots ? ` · ${d.cacheSlots} slots` : '')
-    : '—';
-  $('iVram').textContent = d.vramFree != null ? `${d.vramFree} MiB` : '—';
-  $('iVer').textContent = d.ver || '—';
-
-  const warn = $('warn');
-  if (d.warnSsd) { warn.style.display = 'block'; warn.textContent = d.warnSsd; }
-  else warn.style.display = 'none';
-
-  const tb = $('reqTable');
-  if (d.requests && d.requests.length) {
-    tb.innerHTML = d.requests.map(r => `
-      <tr>
-        <td class="mono">${fmtTime(r.t)}</td>
-        <td class="mono">${r.prompt ?? '—'}</td>
-        <td class="mono">${r.out ?? '—'}</td>
-        <td class="mono">${r.ttft != null ? Number(r.ttft).toFixed(2) + 's' : '—'}</td>
-        <td class="mono">${fmtNum(r.dec, 1)}</td>
-        <td class="mono">${r.hit != null ? (r.hit * 100).toFixed(1) + '%' : '—'}</td>
-        <td class="mono">${r.d && r.d[1] ? `${r.d[0]}/${r.d[1]}` : '—'}</td>
-      </tr>`).join('');
-  } else {
-    tb.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--dim2)">${
-      d.note || '暂无请求记录'}</td></tr>`;
-  }
-
-  $('footStatus').innerHTML = `<span class="ok">● 已连接</span> ${d.name} · ${d.model || ''}`;
-  $('lastUpdate').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
-}
-
-function renderError(msg) {
-  $('dot').classList.remove('ok');
-  $('engineBadge').textContent = '未连接';
-  $('footStatus').innerHTML = `<span class="err">● ${msg}</span>`;
-}
-
-/* ---------- loop ---------- */
-async function tick() {
-  if (state.paused) return;
-  const d = await detect();
-  if (d) render(d);
-  else renderError('无法读取该端点（检查服务是否启动 / 是否需要代理）');
-}
-
-function schedule() {
-  clearInterval(state.timer);
-  state.timer = setInterval(tick, 2000);
-}
-
-/* ---------- wire up ---------- */
-$('base').value = state.base;
-$('connect').onclick = () => {
-  state.base = $('base').value.trim().replace(/\/$/, '');
-  localStorage.setItem('llmc.base', state.base);
-  state.hist = { decode: [], prefill: [] };
-  tick();
-};
-$('base').addEventListener('keydown', e => { if (e.key === 'Enter') $('connect').click(); });
-$('preset').onchange = e => {
-  if (e.target.value) { $('base').value = e.target.value; $('connect').click(); }
-};
-$('pause').onclick = () => {
-  state.paused = !state.paused;
-  $('pause').textContent = state.paused ? '继续' : '暂停';
-  $('pause').classList.toggle('primary', state.paused);
-};
-$('apiHint').onclick = e => {
-  e.preventDefault();
-  alert('把任意 OpenAI 兼容客户端指向：\n\n' + state.base + '/v1/chat/completions\n\n模型名：见上方"模型"字段');
-};
-
-tick();
-schedule();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

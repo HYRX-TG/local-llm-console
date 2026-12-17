@@ -87,12 +87,15 @@ class Handler(SimpleHTTPRequestHandler):
 
         self.send_response(resp.status)
         self.send_header("Content-Type", resp.headers.get("Content-Type", "application/octet-stream"))
+        self.send_header("Cache-Control", "no-cache")
         self._cors()
         # stream body; close connection at end (HTTP/1.0 default)
         self.end_headers()
+        # read1 returns as soon as any bytes are available (SSE friendly); read(n) blocks for n bytes
+        read = getattr(resp, "read1", None) or resp.read
         try:
             while True:
-                chunk = resp.read(65536)
+                chunk = read(65536)
                 if not chunk:
                     break
                 self.wfile.write(chunk)
